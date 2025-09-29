@@ -1,0 +1,223 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Форма: выбор объекта</title>
+  <link href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;500;700&display=swap" rel="stylesheet">
+  <style>
+    :root{
+      --brand:#673ab7;--brand-700:#5e35b1;--focus:#1a73e8;
+      --card:#fff;--bg:#f5f5f5;--border:#e0e0e0;--muted:#5f6368;
+    }
+    *{box-sizing:border-box}
+    body{font-family:Roboto,system-ui,-apple-system,Segoe UI,Arial,sans-serif;background:var(--bg);margin:0}
+    .wrap{max-width:780px;margin:32px auto;padding:0 16px}
+    .hero{background:linear-gradient(135deg,var(--brand),var(--brand-700));color:#fff;border-radius:14px 14px 0 0;padding:24px 24px 28px;box-shadow:0 10px 30px rgba(103,58,183,.25)}
+    .hero h1{margin:0 0 8px;font-size:26px}
+    .hero p{margin:0;opacity:.95}
+    .card{background:var(--card);border:1px solid var(--border);border-top:none;border-radius:0 0 14px 14px;padding:22px 24px;box-shadow:0 6px 20px rgba(0,0,0,.06)}
+    .form-item{margin-bottom:18px}
+    .form-item label{display:block;margin-bottom:6px;font-weight:500}
+    input[type=text],select,textarea{width:100%;padding:12px;border:1px solid var(--border);border-radius:10px;background:#fff;outline:none;transition:border-color .15s,box-shadow .15s}
+    input:focus,select:focus,textarea:focus{border-color:var(--focus);box-shadow:0 0 0 3px rgba(26,115,232,.15)}
+    .row{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+    @media (max-width:640px){.row{grid-template-columns:1fr}}
+    .hint{color:var(--muted);font-size:12px;margin-top:6px}
+    .hidden{display:none}
+    .actions{display:flex;gap:12px;flex-wrap:wrap;margin-top:8px}
+    .btn{appearance:none;border:none;border-radius:999px;padding:12px 20px;font-weight:600;cursor:pointer}
+    .btn.primary{background:var(--brand);color:#fff}
+    .btn.primary:hover{background:var(--brand-700)}
+    .btn.ghost{background:#fff;border:1px solid var(--border)}
+    .ok{color:#1e8e3e;font-weight:600}
+    .err{color:#d32f2f;font-weight:600}
+    .note{font-size:12px;color:var(--muted);margin-top:10px}
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header class="hero">
+      <h1>Анкета по объектам</h1>
+      <p>Выберите министерство → городской округ → объект. Затем отметьте, отапливается ли объект. Дальше — ФИО или комментарий.</p>
+    </header>
+
+    <main class="card">
+      <form id="form" novalidate>
+        <div class="form-item">
+          <label for="ministry">Министерство *</label>
+          <input id="ministry" name="ministry" type="text" list="ministries" placeholder="Начните вводить..." required>
+          <datalist id="ministries"></datalist>
+          <div class="hint">Поле с подсказками. Список округов и объектов будет зависеть от выбранного министерства.</div>
+        </div>
+
+        <div class="form-item">
+          <label for="district">Городской округ *</label>
+          <input id="district" name="district" type="text" list="districts" placeholder="Начните вводить..." required>
+          <datalist id="districts"></datalist>
+        </div>
+
+        <div class="form-item">
+          <label for="object">Объект *</label>
+          <input id="object" name="object" type="text" list="objects" placeholder="Начните вводить..." required>
+          <datalist id="objects"></datalist>
+        </div>
+
+        <div class="row">
+          <div class="form-item">
+            <label for="heating">Объект отапливается? *</label>
+            <select id="heating" name="heating" required>
+              <option value="">— Выберите —</option>
+              <option value="yes">Да</option>
+              <option value="no">Нет</option>
+            </select>
+          </div>
+          <div class="form-item hidden" id="fioBlock">
+            <label for="fio">ФИО ответственного *</label>
+            <input id="fio" name="fio" type="text" placeholder="Иванов Иван Иванович">
+          </div>
+          <div class="form-item hidden" id="commentBlock">
+            <label for="comment">Комментарий *</label>
+            <textarea id="comment" name="comment" placeholder="Коротко поясните ситуацию"></textarea>
+          </div>
+        </div>
+
+        <div class="actions">
+          <button class="btn primary" type="submit">Отправить</button>
+          <button class="btn ghost" type="reset">Сбросить</button>
+        </div>
+
+        <p class="note">Записи уходят в Google Таблицу через Apps Script. В коде ниже замените <code>YOUR_SCRIPT_URL</code> на ваш URL развёрнутого веб‑приложения.</p>
+        <p id="status" class="hint"></p>
+      </form>
+    </main>
+  </div>
+
+  <script>
+    const DATA = {
+      "Министерство образования": {
+        "Центральный": ["Школа №1", "Лицей №4", "Гимназия №2"],
+        "Северный": ["Школа №7", "Школа №12"],
+        "Южный": ["Школа №3"]
+      },
+      "Министерство здравоохранения": {
+        "Центральный": ["Городская больница №1", "Поликлиника №2"],
+        "Северный": ["Детская больница"],
+        "Южный": ["Станция скорой помощи"]
+      },
+      "Министерство культуры": {
+        "Центральный": ["Дом культуры", "Городской музей"],
+        "Северный": ["Библиотека №5"],
+        "Южный": ["Театр юного зрителя"]
+      }
+    };
+
+    const $ = (s) => document.querySelector(s);
+    const ministriesDL = $('#ministries');
+    const districtsDL = $('#districts');
+    const objectsDL = $('#objects');
+    const ministryInput = $('#ministry');
+    const districtInput = $('#district');
+    const objectInput = $('#object');
+
+    function fillDatalist(dl, items){
+      dl.innerHTML = '';
+      items.forEach(v => {
+        const opt = document.createElement('option');
+        opt.value = v;
+        dl.appendChild(opt);
+      });
+    }
+
+    fillDatalist(ministriesDL, Object.keys(DATA));
+
+    ministryInput.addEventListener('input', () => {
+      const m = ministryInput.value.trim();
+      const districts = DATA[m] ? Object.keys(DATA[m]) : [];
+      fillDatalist(districtsDL, districts);
+      districtInput.value = '';
+      objectInput.value = '';
+      fillDatalist(objectsDL, []);
+    });
+
+    districtInput.addEventListener('input', () => {
+      const m = ministryInput.value.trim();
+      const d = districtInput.value.trim();
+      const objects = (DATA[m] && DATA[m][d]) ? DATA[m][d] : [];
+      fillDatalist(objectsDL, objects);
+      objectInput.value = '';
+    });
+
+    const heating = $('#heating');
+    const fioBlock = $('#fioBlock');
+    const commentBlock = $('#commentBlock');
+    const fio = $('#fio');
+    const comment = $('#comment');
+
+    function toggleConditional(){
+      if (heating.value === 'yes'){
+        fioBlock.classList.remove('hidden');
+        fio.required = true;
+        commentBlock.classList.add('hidden');
+        comment.required = false;
+        comment.value = '';
+      } else if (heating.value === 'no'){
+        commentBlock.classList.remove('hidden');
+        comment.required = true;
+        fioBlock.classList.add('hidden');
+        fio.required = false;
+        fio.value = '';
+      } else {
+        fioBlock.classList.add('hidden');
+        fio.required = false;
+        commentBlock.classList.add('hidden');
+        comment.required = false;
+      }
+    }
+    heating.addEventListener('change', toggleConditional);
+
+
+    const form = $('#form');
+    const statusEl = $('#status');
+    const SCRIPT_URL = "https://script.google.com/macros/s/AKfycbxcIWt4qNpFy2i_X55H2jcvgV6i4m5FbQ2GZPmR7yrf-MC4dDMhIMX-dpxbZhTtG4WY5Q/exec"; // ← ЗАМЕНИТЕ на свой URL вида https://script.google.com/macros/s/…/exec
+
+    function collectFormData(){
+      const fd = new FormData(form);
+      const data = Object.fromEntries(fd.entries());
+      // Немного метаданных для удобства статистики
+      data._submittedAt = new Date().toISOString();
+      data._ua = navigator.userAgent;
+      return data;
+    }
+
+    form.addEventListener('submit', (e) => {
+      e.preventDefault();
+      // Базовая проверка обязательных полей браузером
+      if (!form.reportValidity()) return;
+
+      const payload = collectFormData();
+      statusEl.textContent = "Отправка…";
+      statusEl.className = "hint";
+
+      fetch(SCRIPT_URL, {
+        method: "POST",
+        mode: "no-cors",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload)
+      }).then(() => {
+        statusEl.textContent = "Готово: запись отправлена.";
+        statusEl.className = "ok";
+        form.reset();
+        toggleConditional();
+      }).catch(err => {
+        console.error(err);
+        statusEl.textContent = "Ошибка отправки. Проверьте SCRIPT_URL или сеть.";
+        statusEl.className = "err";
+      });
+    });
+
+    // Инициализация
+    toggleConditional();
+  </script>
+</body>
+</html>
